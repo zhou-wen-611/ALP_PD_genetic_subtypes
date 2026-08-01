@@ -3,48 +3,51 @@
 # Load PPMI data and prepare working environment
 ################################################################################
 
-# Clear environment
 rm(list = ls())
-
-# Set working directory (adjust to your local path)
-# setwd("/path/to/ALP_PD_genetic_subtypes")
 
 # Load required packages
 library(tidyverse)
-library(haven)   # for reading .sav or .dta files
-library(readxl)  # for reading .xlsx files
+library(haven)
+library(readxl)
 
 ################################################################################
 # Load PPMI data
 ################################################################################
 
-# NOTE: Update these paths to point to your actual PPMI data files
-# PPMI data is typically provided in multiple files.
-# Below is an example structure - adjust according to your actual data.
-
-# Load participant demographics and clinical data
-# Example: Assuming you have a combined dataset file
-# If the data is in SPSS format (.sav):
-# ppmi_data <- read_sav("data/PPMI_baseline_data.sav")
-
-# If the data is in CSV format:
-# ppmi_data <- read_csv("data/PPMI_baseline_data.csv")
-
-# If the data is in Excel format:
-# ppmi_data <- read_excel("data/PPMI_baseline_data.xlsx")
-
-# For this template, we create a placeholder
 # Replace this with your actual data loading code
 ppmi_data <- read_csv("data/PPMI_data.csv")
-
-# View data structure
-str(ppmi_data)
-glimpse(ppmi_data)
 
 # Check column names
 names(ppmi_data)
 
-# Save the loaded data for subsequent scripts
-saveRDS(ppmi_data, file = "data/ppmi_data_loaded.rds")
+# Select variables for analysis
+# IMPORTANT: Adjust these column names to match your actual dataset
+selected_vars <- ppmi_data %>%
+  select(
+    PATNO,                    # Participant ID
+    pd_subtype,               # Genetic PD vs Sporadic PD
+    ALP,                      # Alkaline Phosphatase (U/L)
+    age,                      # Age at baseline (years)
+    sex,                      # Sex (Male/Female)
+    BMI,                      # Body Mass Index
+    race,                     # Race/ethnicity
+    serum_glucose,            # Serum Glucose (mmol/L)
+    serum_uric_acid,          # Serum Uric Acid (umol/L)
+    creatinine,               # Creatinine (umol/L)
+    AST,                      # Aspartate Aminotransferase (U/L)
+    ALT,                      # Alanine Aminotransferase (U/L)  # 新增！
+    UPDRS3,                   # MDS-UPDRS Part III score
+    disease_duration,         # Disease duration (years)
+    HY_stage,                 # Hoehn & Yahr stage
+    calcium,                  # Calcium (mmol/L)
+    age_onset                 # Age of PD onset (years)  # 新增！Table 1中有
+  )
 
-cat("Data loading complete. Total participants:", nrow(ppmi_data), "\n")
+# Check missing data
+library(naniar)
+miss_var_summary(selected_vars)
+
+# Save the loaded data
+saveRDS(selected_vars, file = "data/ppmi_data_loaded.rds")
+
+cat("Data loading complete. Total participants:", nrow(selected_vars), "\n")
