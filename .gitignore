@@ -1,0 +1,25 @@
+# R
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+# Data files (do not upload actual data)
+*.csv
+*.xlsx
+*.dta
+*.sas7bdat
+data/*.csv
+data/*.xlsx
+
+# Output
+output/
+*.pdf
+*.png
+*.jpeg
+
+# Mac
+.DS_Store
+
+# Windows
+Thumbs.db
