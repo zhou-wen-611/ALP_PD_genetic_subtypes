@@ -1,116 +1,97 @@
 ################################################################################
-# 01_data_loading.R
-# Data loading and initial processing for ALP and PD Genetic Subtypes study
+# 01_data_prep.R
+# Data loading and preprocessing
 #
-# This script loads the PPMI dataset and prepares the working environment.
-# All variable names should be adjusted to match the actual PPMI data.
+# USERS: Place your PPMI data file in the data/ folder and update the file path
+# and variable names below.
 ################################################################################
 
-# Clear environment
 rm(list = ls())
 
 # Load required packages
 library(tidyverse)
 library(haven)
 library(readxl)
-
-# Set working directory (adjust to your local path)
-# setwd("/path/to/ALP_PD_genetic_subtypes")
+library(naniar)
 
 ################################################################################
-# Load PPMI data
+# IMPORTANT: USER MUST UPDATE THIS SECTION
 ################################################################################
 
-# IMPORTANT: Update these paths to point to your actual PPMI data files
-# The PPMI data is typically provided in multiple files.
-# Below is an example structure - adjust according to your actual data.
+# Specify your data file path and format
+# Uncomment ONE of the following options:
 
-# Option 1: If data is in SPSS format (.sav)
-# ppmi_data <- read_sav("data/PPMI_baseline_data.sav")
+# Option 1: SPSS format (.sav)
+# ppmi_data <- read_sav("data/your_data_file.sav")
 
-# Option 2: If data is in CSV format
-# ppmi_data <- read_csv("data/PPMI_baseline_data.csv")
+# Option 2: CSV format (.csv)
+# ppmi_data <- read_csv("data/your_data_file.csv")
 
-# Option 3: If data is in Excel format
-# ppmi_data <- read_excel("data/PPMI_baseline_data.xlsx")
+# Option 3: Excel format (.xlsx)
+# ppmi_data <- read_excel("data/your_data_file.xlsx")
 
-# For this template, we use CSV as an example
-# Replace this with your actual data loading code
-ppmi_data <- read_csv("data/PPMI_data.csv")
+# If using multiple PPMI files, merge them here
+# Example:
+# demo <- read_csv("data/PPMI_demographics.csv")
+# clin <- read_csv("data/PPMI_clinical.csv")
+# gen <- read_csv("data/PPMI_genetic.csv")
+# ppmi_data <- demo %>%
+#   left_join(clin, by = "PATNO") %>%
+#   left_join(gen, by = "PATNO")
 
-# View data structure
-cat("Data loaded successfully.\n")
-cat("Total participants:", nrow(ppmi_data), "\n")
-cat("Number of variables:", ncol(ppmi_data), "\n")
-
-# Check column names to identify variable names
-cat("\nColumn names in the dataset:\n")
-print(names(ppmi_data))
-
-# View first few rows
-glimpse(ppmi_data)
-
-# Check for duplicate participant IDs
-if ("PATNO" %in% names(ppmi_data)) {
-  cat("\nChecking for duplicate PATNO...\n")
-  dup_count <- sum(duplicated(ppmi_data$PATNO))
-  cat("Duplicate PATNO entries:", dup_count, "\n")
+# Stop if data not loaded
+if (!exists("ppmi_data")) {
+  stop("Please update the file path in 01_data_prep.R (see 'IMPORTANT' section).")
 }
 
 ################################################################################
-# Select variables for analysis
+# Data inspection
 ################################################################################
 
-# IMPORTANT: Adjust these column names to match your actual dataset
-# These are typical PPMI variable names - modify as needed
+cat("Data loaded. Total participants:", nrow(ppmi_data), "\n")
+cat("Number of variables:", ncol(ppmi_data), "\n")
+cat("\nColumn names:\n")
+print(names(ppmi_data))
 
-# Define the variables to select
+################################################################################
+# IMPORTANT: USER MUST UPDATE VARIABLE NAMES BELOW
+################################################################################
+
+# Select and rename variables for analysis
+# Modify the column names to match your actual PPMI data
+
 selected_vars <- ppmi_data %>%
   select(
-    # Participant identifier
-    PATNO,
-    
-    # PD subtype classification (Genetic vs Sporadic)
-    # This should be a factor variable
-    pd_subtype,
-    
-    # Primary exposure variable
-    ALP,                      # Alkaline Phosphatase (U/L)
-    
-    # Demographic variables
-    age,                      # Age at baseline (years)
-    sex,                      # Sex (Male/Female)
-    BMI,                      # Body Mass Index (kg/m^2)
-    race,                     # Race/ethnicity
-    
-    # Biochemical markers
-    serum_glucose,            # Serum Glucose (mmol/L)
-    serum_uric_acid,          # Serum Uric Acid (umol/L)
-    creatinine,               # Creatinine (umol/L)
-    AST,                      # Aspartate Aminotransferase (U/L)
-    ALT,                      # Alanine Aminotransferase (U/L)
-    calcium,                  # Calcium (mmol/L)
-    
-    # Clinical variables
-    UPDRS3,                   # MDS-UPDRS Part III score
-    disease_duration,         # Disease duration (years)
-    HY_stage,                 # Hoehn & Yahr stage
-    age_onset                 # Age of PD onset (years)
+    PATNO,                     # Participant ID
+    pd_subtype,                # Genetic vs Sporadic PD
+    ALP,                       # Alkaline Phosphatase (U/L)
+    age,                       # Age at baseline
+    sex,                       # Sex
+    BMI,                       # Body Mass Index
+    race,                      # Race/ethnicity
+    serum_glucose,             # Serum Glucose (mmol/L)
+    serum_uric_acid,           # Serum Uric Acid (umol/L)
+    creatinine,                # Creatinine (umol/L)
+    AST,                       # Aspartate Aminotransferase (U/L)
+    ALT,                       # Alanine Aminotransferase (U/L)
+    calcium,                   # Calcium (mmol/L)
+    UPDRS3,                    # MDS-UPDRS Part III score
+    disease_duration,          # Disease duration (years)
+    HY_stage,                  # Hoehn & Yahr stage
+    age_onset                  # Age of PD onset
   )
 
-# Check the structure of selected data
-cat("\nSelected data structure:\n")
-str(selected_vars)
+# Check selected data
+cat("\nSelected variables:\n")
+print(names(selected_vars))
 
-# Check for missing data summary
+# Check missing data
 cat("\nMissing data summary:\n")
-library(naniar)
 miss_summary <- miss_var_summary(selected_vars)
 print(miss_summary)
 
-# Save the loaded data for subsequent scripts
-saveRDS(selected_vars, file = "data/ppmi_data_loaded.rds")
+# Save selected data
+saveRDS(selected_vars, file = "data/ppmi_data_selected.rds")
 write_csv(miss_summary, "output/tables/missing_data_summary.csv")
 
-cat("\nData loading complete. File saved to data/ppmi_data_loaded.rds\n")
-cat("Total participants:", nrow(selected_vars), "\n")
+cat("\nData preparation complete. Saved to data/ppmi_data_selected.rds\n")
