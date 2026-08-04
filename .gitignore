@@ -3,12 +3,13 @@
 .Rhistory
 .RData
 .Ruserdata
+.Rprofile
 
-# Data files (do not upload actual data)
+# Data files
 *.csv
 *.xlsx
 *.dta
-*.sas7bdat
+*.sav
 data/*.csv
 data/*.xlsx
 
@@ -17,6 +18,7 @@ output/
 *.pdf
 *.png
 *.jpeg
+*.tiff
 
 # Mac
 .DS_Store
