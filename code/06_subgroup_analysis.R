@@ -1,118 +1,106 @@
 ################################################################################
-# 06_subgroup_analysis.R
-# Subgroup analyses
+# 06_subgroup.R
+# Subgroup analysis (Figure 3)
 ################################################################################
 
 rm(list = ls())
 
 library(tidyverse)
-library(forestplot)
+library(ggplot2)
 
-# Load data
 data <- readRDS("data/imputed_dataset_1.rds")
 
 ################################################################################
-# Helper function to run subgroup analysis
+# Create subgroup variables
 ################################################################################
 
-run_subgroup_analysis <- function(data, formula, subgroup_var, subgroup_levels) {
-  results <- list()
-  
-  for (level in subgroup_levels) {
-    # Subset data
-    subset_data <- data[data[[subgroup_var]] == level, ]
-    
-    # Skip if sample size too small
-    if (nrow(subset_data) < 30) next
-    
-    # Run model
-    model <- glm(formula, data = subset_data, family = binomial)
-    
-    # Extract ALP coefficient
-    coef_summary <- summary(model)$coefficients
-    if (!"ALP" %in% rownames(coef_summary)) next
-    
-    or <- exp(coef_summary["ALP", "Estimate"])
-    ci_lower <- exp(coef_summary["ALP", "Estimate"] - 1.96 * coef_summary["ALP", "Std. Error"])
-    ci_upper <- exp(coef_summary["ALP", "Estimate"] + 1.96 * coef_summary["ALP", "Std. Error"])
-    p_value <- coef_summary["ALP", "Pr(>|t|)"]
-    
-    results[[as.character(level)]] <- data.frame(
-      subgroup = paste(subgroup_var, level, sep = ": "),
-      n = nrow(subset_data),
-      OR = or,
-      CI_lower = ci_lower,
-      CI_upper = ci_upper,
-      p = p_value
-    )
-  }
-  
-  return(bind_rows(results))
-}
+data$age_group <- ifelse(data$age < 65, "<65", "≥65")
+data$BMI_group <- cut(data$BMI, breaks = c(0, 25, 30, Inf),
+                      labels = c("<25", "25-30", "≥30"))
+data$UPDRS3_group <- ifelse(data$UPDRS3 < 33, "<33", "≥33")
+data$HY_group <- ifelse(as.numeric(data$HY_stage) < 2, "<II", "≥II")
+data$duration_group <- ifelse(data$disease_duration < 2, "<2", "≥2")
 
-# Define full formula
-full_formula <- as.formula("pd_subtype ~ ALP + age + sex + BMI + race + 
+subgroup_vars <- list(
+  list(var = "age_group", label = "Age (years)"),
+  list(var = "sex", label = "Sex"),
+  list(var = "BMI_group", label = "BMI (kg/m²)"),
+  list(var = "UPDRS3_group", label = "UPDRS 3 score"),
+  list(var = "HY_group", label = "Hoehn & Yahr stage"),
+  list(var = "duration_group", label = "Disease duration (years)")
+)
+
+formula_full <- as.formula("pd_subtype ~ ALP + age + sex + BMI + race +
                             serum_glucose + serum_uric_acid + creatinine + AST")
 
 ################################################################################
 # Run subgroup analyses
 ################################################################################
 
-# Define subgroup variables and their levels
-subgroups <- list(
-  age = list(
-    var = "age",
-    levels = c("young", "old"),
-    condition = function(x) ifelse(x < 60, "young", "old")
-  ),
-  sex = list(
-    var = "sex",
-    levels = levels(data$sex)
-  ),
-  BMI = list(
-    var = "BMI",
-    levels = c("normal", "overweight", "obese"),
-    condition = function(x) cut(x, breaks = c(0, 25, 30, Inf), 
-                                labels = c("normal", "overweight", "obese"))
-  ),
-  UPDRS3 = list(
-    var = "UPDRS3",
-    levels = c("low", "high"),
-    condition = function(x) ifelse(x < median(x, na.rm = TRUE), "low", "high")
-  ),
-  disease_duration = list(
-    var = "disease_duration",
-    levels = c("short", "long"),
-    condition = function(x) ifelse(x < median(x, na.rm = TRUE), "short", "long")
-  ),
-  HY_stage = list(
-    var = "HY_stage",
-    levels = c("early", "middle", "advanced"),
-    condition = function(x) cut(x, breaks = c(0, 1.5, 2.5, 5), 
-                                labels = c("early", "middle", "advanced"))
-  )
-)
+run_subgroup <- function(data, formula, var, label) {
+  levels <- unique(data[[var]])
+  results <- list()
+  for (level in levels) {
+    sub <- data[data[[var]] == level, ]
+    if (nrow(sub) < 30) next
+    m <- glm(formula, data = sub, family = binomial)
+    coef <- summary(m)$coefficients
+    if (!"ALP" %in% rownames(coef)) next
+    results[[as.character(level)]] <- data.frame(
+      subgroup = label, level = as.character(level),
+      n = nrow(sub), events = sum(sub$pd_subtype == "Genetic"),
+      OR = exp(coef["ALP", "Estimate"]),
+      CI_lower = exp(coef["ALP", "Estimate"] - 1.96 * coef["ALP", "Std. Error"]),
+      CI_upper = exp(coef["ALP", "Estimate"] + 1.96 * coef["ALP", "Std. Error"]),
+      p = coef["ALP", "Pr(>|z|)"]
+    )
+  }
+  bind_rows(results)
+}
 
-# Create subgroup variables in data
-data$age_group <- ifelse(data$age < 60, "young", "old")
-data$BMI_group <- cut(data$BMI, breaks = c(0, 25, 30, Inf), 
-                      labels = c("normal", "overweight", "obese"))
-data$UPDRS3_group <- ifelse(data$UPDRS3 < median(data$UPDRS3, na.rm = TRUE), 
-                            "low", "high")
-data$duration_group <- ifelse(data$disease_duration < median(data$disease_duration, na.rm = TRUE), 
-                              "short", "long")
-data$HY_group <- cut(data$HY_stage, breaks = c(0, 1.5, 2.5, 5), 
-                     labels = c("early", "middle", "advanced"))
+calc_interaction <- function(data, formula, var) {
+  f <- update(formula, as.formula(paste(". ~ . +", var, "+ ALP:", var)))
+  m <- glm(f, data = data, family = binomial)
+  coef <- summary(m)$coefficients
+  terms <- rownames(coef)
+  matched <- terms[grepl(paste0("ALP:", var), terms)]
+  if (length(matched) > 0) return(coef[matched[1], "Pr(>|z|)"])
+  return(NA)
+}
 
-# Run analysis for each subgroup
-all_subgroup_results <- bind_rows(
-  run_subgroup_analysis(data, full_formula, "sex", levels(data$sex)),
-  run_subgroup_analysis(data, full_formula, "age_group", c("young", "old")),
-  run_subgroup_analysis(data, full_formula, "BMI_group", c("normal", "overweight", "obese")),
-  run_subgroup_analysis(data, full_formula, "UPDRS3_group", c("low", "high")),
-  run_subgroup_analysis(data, full_formula, "duration_group", c("short", "long")),
-  run_subgroup_analysis(data, full_formula, "HY_group", c("early", "middle", "advanced"))
-)
+all_results <- list()
+int_p <- list()
 
-print(all_subgroup_results)
-write_csv(all_subgroup_results, "output/tables/subgroup_analysis_results.csv")
+for (sv in subgroup_vars) {
+  var <- sv$var
+  all_results[[var]] <- run_subgroup(data, formula_full, var, sv$label)
+  int_p[[var]] <- calc_interaction(data, formula_full, var)
+}
+
+subgroup_results <- bind_rows(all_results)
+subgroup_results$interaction_p <- unlist(int_p)[subgroup_results$subgroup]
+
+write_csv(subgroup_results, "output/tables/subgroup_analysis_results.csv")
+
+################################################################################
+# Figure 3: Forest plot
+################################################################################
+
+plot_data <- subgroup_results %>%
+  mutate(label = paste0(subgroup, ": ", level),
+         label = factor(label, levels = rev(label)))
+
+p <- ggplot(plot_data, aes(x = OR, y = label)) +
+  geom_vline(xintercept = 1, linetype = "dashed", color = "gray50") +
+  geom_errorbarh(aes(xmin = CI_lower, xmax = CI_upper),
+                 height = 0.2, color = "blue", size = 0.8) +
+  geom_point(size = 3, color = "blue") +
+  scale_x_log10(breaks = c(0.5, 1, 2, 3), limits = c(0.2, 4)) +
+  labs(x = "Odds Ratio (95% CI)", y = "",
+       title = "Subgroup Analysis: ALP and Genetic PD Status") +
+  theme_minimal(base_size = 12) +
+  theme(panel.border = element_rect(fill = NA, color = "black", linewidth = 0.5))
+
+ggsave("output/figures/figure3_forest_plot.png", width = 10, height = 7, dpi = 300)
+
+cat("\nFigure 3 prepared.\n")
