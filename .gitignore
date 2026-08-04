@@ -5,20 +5,8 @@
 .Ruserdata
 .Rprofile
 
-# Data files
-*.csv
-*.xlsx
-*.dta
-*.sav
-data/*.csv
-data/*.xlsx
-
 # Output
 output/
-*.pdf
-*.png
-*.jpeg
-*.tiff
 
 # Mac
 .DS_Store
